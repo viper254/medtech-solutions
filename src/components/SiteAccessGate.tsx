@@ -70,19 +70,6 @@ export default function SiteAccessGate({ children }: { children: ReactNode }) {
   if (isManagementRoute || (access.phase === 'active' && access.status)) {
     return (
       <>
-        {access.phase === 'active' && access.status &&
-          (access.status.days_until_due <= 7 || access.status.is_overdue) && (
-            <div role="status" style={styles.warning}>
-              <strong>
-                {access.status.is_overdue
-                  ? 'Payment is overdue'
-                  : `Payment due in ${access.status.days_until_due} day${access.status.days_until_due === 1 ? '' : 's'}`}
-              </strong>
-              <span>
-                Please contact the site administrator to arrange payment before access is suspended.
-              </span>
-            </div>
-          )}
         {children}
       </>
     );
@@ -123,17 +110,6 @@ export default function SiteAccessGate({ children }: { children: ReactNode }) {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  warning: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: '0.5rem 1rem',
-    padding: '0.8rem 1.25rem',
-    background: '#fff7e6',
-    borderBottom: '1px solid #f2cc7d',
-    color: '#694500',
-    fontSize: '0.9rem',
-  },
   statePage: {
     minHeight: '100vh',
     display: 'grid',
