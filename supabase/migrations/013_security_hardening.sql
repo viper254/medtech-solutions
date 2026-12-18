@@ -17,6 +17,18 @@ REVOKE ALL PRIVILEGES ON TABLE public.payment_history FROM PUBLIC, anon, authent
 REVOKE ALL PRIVILEGES ON TABLE public.admins FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.admins TO authenticated;
 
+-- The live database has older versions of these tables. Add columns used by
+-- the current secured control-panel RPCs without dropping existing data.
+ALTER TABLE public.site_control
+  ADD COLUMN IF NOT EXISTS auto_disable_on_overdue BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS grace_period_days INTEGER NOT NULL DEFAULT 3,
+  ADD COLUMN IF NOT EXISTS next_payment_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS last_payment_date TIMESTAMPTZ;
+
+ALTER TABLE public.payment_history
+  ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'received';
+
+
 DROP FUNCTION IF EXISTS public.get_site_status();
 CREATE OR REPLACE FUNCTION public.get_site_status()
 RETURNS TABLE (is_active BOOLEAN, customer_message TEXT, days_until_due INTEGER, is_overdue BOOLEAN)
@@ -105,7 +117,12 @@ BEGIN
   IF p_amount IS NULL OR p_amount<=0 OR p_amount>100000000 THEN RAISE EXCEPTION 'Invalid payment amount'; END IF;
   IF length(COALESCE(p_notes,''))>1000 THEN RAISE EXCEPTION 'Notes must be 1000 characters or fewer'; END IF;
   INSERT INTO public.payment_history(amount,notes,status) VALUES(p_amount,NULLIF(p_notes,''),'received');
-  UPDATE public.site_control SET payment_due_date=NOW()+INTERVAL '30 days',is_active=true,last_payment_date=NOW(),updated_at=NOW()
+  UPDATE public.site_control
+  SET payment_due_date=NOW()+INTERVAL '30 days',
+      last_payment_date=NOW(),
+      last_payment_amount=p_amount,
+      is_active=true,
+      updated_at=NOW()
   WHERE id=1;
 END; $$;
 
