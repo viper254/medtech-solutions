@@ -67,7 +67,7 @@ export default function SiteAccessGate({ children }: { children: ReactNode }) {
     };
   }, [isManagementRoute, retryCount]);
 
-  if (isManagementRoute || access.phase === 'active') {
+  if (isManagementRoute || (access.phase === 'active' && access.status)) {
     return (
       <>
         {access.phase === 'active' && access.status &&
