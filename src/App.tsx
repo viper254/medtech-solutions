@@ -10,6 +10,7 @@ import { supabase } from './lib/supabaseClient';
 import Navbar from './components/Navbar';
 import WhatsAppFAB from './components/WhatsAppFAB';
 import ProtectedRoute from './components/ProtectedRoute';
+import SiteAccessGate from './components/SiteAccessGate';
 
 import HomePage from './pages/HomePage';
 import CatalogPage from './pages/CatalogPage';
@@ -141,78 +142,80 @@ export default function App() {
       signOut: customerSignOut,
       refreshProfile: () => { if (customerUser) loadCustomerProfile(customerUser.id); return Promise.resolve(); },
     }}>
-    <CartContext.Provider value={{ cart, dispatch }}>
-      <BrowserRouter>
-        <Navbar cartItemCount={cartItemCount} />
+      <CartContext.Provider value={{ cart, dispatch }}>
+        <BrowserRouter>
+          <SiteAccessGate>
+            <Navbar cartItemCount={cartItemCount} />
 
-        <Routes>
-          {/* Developer control panel - database Super Admin authorization required */}
-          <Route path="/dev/control" element={<DevControlPanel />} />
-          
-          {/* Public routes */}
-          <Route path="/" element={<HomePage onAddToCart={handleAddToCart} />} />
-          <Route path="/catalog" element={<CatalogPage onAddToCart={handleAddToCart} />} />
-          <Route path="/products/:id" element={<ProductDetailPage onAddToCart={handleAddToCart} />} />
-          <Route path="/search" element={<SearchResultsPage onAddToCart={handleAddToCart} />} />
-          <Route path="/cart" element={<CartPage cart={cart} dispatch={dispatch} />} />
-          <Route path="/repair" element={<RepairServicesPage />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/delivery" element={<DeliveryInfoPage />} />
-          <Route path="/track" element={<OrderTrackingPage />} />
-          <Route path="/account/login" element={<CustomerAuthPage />} />
-          <Route path="/account" element={<AccountPage />} />
+            <Routes>
+              {/* Developer control remains available when the public storefront is suspended. */}
+              <Route path="/dev/control" element={<DevControlPanel />} />
 
-          {/* Admin — login is public, dashboard/form are protected */}
-          <Route path="/admin/login" element={<AdminLoginPage />} />
-          <Route element={<ProtectedRoute />}>
-            <Route path="/admin" element={<AdminDashboardPage />} />
-            <Route path="/admin/products/new" element={<AdminProductFormPage />} />
-            <Route path="/admin/products/:id/edit" element={<AdminProductFormPage />} />
-            <Route path="/admin/repairs" element={<AdminRepairServicesPage />} />
-            <Route path="/admin/manage" element={<AdminManagePage />} />
-            <Route path="/admin/orders" element={<AdminOrdersPage />} />
-            <Route path="/admin/reviews" element={<AdminReviewsPage />} />
-          </Route>
-        </Routes>
+              {/* Public routes */}
+              <Route path="/" element={<HomePage onAddToCart={handleAddToCart} />} />
+              <Route path="/catalog" element={<CatalogPage onAddToCart={handleAddToCart} />} />
+              <Route path="/products/:id" element={<ProductDetailPage onAddToCart={handleAddToCart} />} />
+              <Route path="/search" element={<SearchResultsPage onAddToCart={handleAddToCart} />} />
+              <Route path="/cart" element={<CartPage cart={cart} dispatch={dispatch} />} />
+              <Route path="/repair" element={<RepairServicesPage />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="/delivery" element={<DeliveryInfoPage />} />
+              <Route path="/track" element={<OrderTrackingPage />} />
+              <Route path="/account/login" element={<CustomerAuthPage />} />
+              <Route path="/account" element={<AccountPage />} />
 
-        <footer style={footerStyles.footer}>
-          <div style={footerStyles.inner}>
-            <div style={footerStyles.brand}>
-              <span style={footerStyles.brandName}>Medtech Solutions</span>
-              <p style={footerStyles.tagline}>Home of Quality, Reliable &amp; Affordable Solutions</p>
-              <p style={footerStyles.taglineDesc}>Affordable tech accessories and medical equipment for home, office and school — delivered countrywide.</p>
-            </div>
-            <div style={footerStyles.col}>
-              <p style={footerStyles.colHeading}>Shop</p>
-              <Link to="/catalog?category=Phones" style={footerStyles.link}>Phones</Link>
-              <Link to="/catalog?category=Laptops" style={footerStyles.link}>Laptops</Link>
-              <Link to="/catalog?category=Desktops" style={footerStyles.link}>Desktops</Link>
-              <Link to="/catalog?category=Accessories" style={footerStyles.link}>Accessories</Link>
-              <Link to="/catalog?category=Medical Equipment" style={footerStyles.link}>Medical Equipment</Link>
-              <Link to="/catalog?category=Others" style={footerStyles.link}>Others</Link>
-            </div>
-            <div style={footerStyles.col}>
-              <p style={footerStyles.colHeading}>Info</p>
-              <Link to="/repair" style={footerStyles.link}>Repair Services</Link>
-              <Link to="/delivery" style={footerStyles.link}>Delivery &amp; Payment</Link>
-              <Link to="/track" style={footerStyles.link}>Track Order</Link>
-              <Link to="/contact" style={footerStyles.link}>Contact Us</Link>
-              <Link to="/cart" style={footerStyles.link}>My Cart</Link>
-            </div>
-            <div style={footerStyles.col}>
-              <p style={footerStyles.colHeading}>Contact</p>
-              <a href="https://wa.me/254793636022" style={footerStyles.link} target="_blank" rel="noopener noreferrer">WhatsApp: +254 793 636 022</a>
-              <a href="tel:+254756597813" style={footerStyles.link}>Phone: +254 756 597 813</a>
-              <span style={footerStyles.address}>Kisii Market Plaza</span>
-              <span style={footerStyles.address}>Platinum Plaza, Nairobi</span>
-            </div>
-          </div>
-          <p style={footerStyles.copy}>© {new Date().getFullYear()} Medtech Solutions. All rights reserved.</p>
-        </footer>
+              {/* Admin — login is public, dashboard/form are protected */}
+              <Route path="/admin/login" element={<AdminLoginPage />} />
+              <Route element={<ProtectedRoute />}>
+                <Route path="/admin" element={<AdminDashboardPage />} />
+                <Route path="/admin/products/new" element={<AdminProductFormPage />} />
+                <Route path="/admin/products/:id/edit" element={<AdminProductFormPage />} />
+                <Route path="/admin/repairs" element={<AdminRepairServicesPage />} />
+                <Route path="/admin/manage" element={<AdminManagePage />} />
+                <Route path="/admin/orders" element={<AdminOrdersPage />} />
+                <Route path="/admin/reviews" element={<AdminReviewsPage />} />
+              </Route>
+            </Routes>
 
-        <WhatsAppFAB />
-      </BrowserRouter>
-    </CartContext.Provider>
+            <footer style={footerStyles.footer}>
+              <div style={footerStyles.inner}>
+                <div style={footerStyles.brand}>
+                  <span style={footerStyles.brandName}>Medtech Solutions</span>
+                  <p style={footerStyles.tagline}>Home of Quality, Reliable &amp; Affordable Solutions</p>
+                  <p style={footerStyles.taglineDesc}>Affordable tech accessories and medical equipment for home, office and school — delivered countrywide.</p>
+                </div>
+                <div style={footerStyles.col}>
+                  <p style={footerStyles.colHeading}>Shop</p>
+                  <Link to="/catalog?category=Phones" style={footerStyles.link}>Phones</Link>
+                  <Link to="/catalog?category=Laptops" style={footerStyles.link}>Laptops</Link>
+                  <Link to="/catalog?category=Desktops" style={footerStyles.link}>Desktops</Link>
+                  <Link to="/catalog?category=Accessories" style={footerStyles.link}>Accessories</Link>
+                  <Link to="/catalog?category=Medical Equipment" style={footerStyles.link}>Medical Equipment</Link>
+                  <Link to="/catalog?category=Others" style={footerStyles.link}>Others</Link>
+                </div>
+                <div style={footerStyles.col}>
+                  <p style={footerStyles.colHeading}>Info</p>
+                  <Link to="/repair" style={footerStyles.link}>Repair Services</Link>
+                  <Link to="/delivery" style={footerStyles.link}>Delivery &amp; Payment</Link>
+                  <Link to="/track" style={footerStyles.link}>Track Order</Link>
+                  <Link to="/contact" style={footerStyles.link}>Contact Us</Link>
+                  <Link to="/cart" style={footerStyles.link}>My Cart</Link>
+                </div>
+                <div style={footerStyles.col}>
+                  <p style={footerStyles.colHeading}>Contact</p>
+                  <a href="https://wa.me/254793636022" style={footerStyles.link} target="_blank" rel="noopener noreferrer">WhatsApp: +254 793 636 022</a>
+                  <a href="tel:+254756597813" style={footerStyles.link}>Phone: +254 756 597 813</a>
+                  <span style={footerStyles.address}>Kisii Market Plaza</span>
+                  <span style={footerStyles.address}>Platinum Plaza, Nairobi</span>
+                </div>
+              </div>
+              <p style={footerStyles.copy}>© {new Date().getFullYear()} Medtech Solutions. All rights reserved.</p>
+            </footer>
+
+            <WhatsAppFAB />
+          </SiteAccessGate>
+        </BrowserRouter>
+      </CartContext.Provider>
     </CustomerAuthContext.Provider>
   );
 }
