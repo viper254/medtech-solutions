@@ -79,8 +79,7 @@ export default function SiteAccessGate({ children }: { children: ReactNode }) {
                   : `Payment due in ${access.status.days_until_due} day${access.status.days_until_due === 1 ? '' : 's'}`}
               </strong>
               <span>
-                {access.status.customer_message ||
-                  'Please contact the site administrator to arrange payment before access is suspended.'}
+                Please contact the site administrator to arrange payment before access is suspended.
               </span>
             </div>
           )}
