@@ -157,4 +157,10 @@ REVOKE EXECUTE ON FUNCTION public.remove_admin(UUID) FROM PUBLIC,anon,authentica
 GRANT EXECUTE ON FUNCTION public.get_admins() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.add_admin_by_email(TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.remove_admin(UUID) TO authenticated;
+
+-- Trigger/event-trigger functions must not be callable as browser RPC endpoints.
+REVOKE EXECUTE ON FUNCTION public.handle_new_customer() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.update_orders_updated_at() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;
+
 COMMIT;
