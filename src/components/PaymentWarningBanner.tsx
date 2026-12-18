@@ -4,7 +4,6 @@ import { supabase } from '../lib/supabaseClient';
 interface SiteStatus {
   is_active: boolean;
   customer_message: string;
-  admin_message: string;
   days_until_due: number;
   is_overdue: boolean;
 }
