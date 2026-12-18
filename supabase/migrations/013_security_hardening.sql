@@ -170,7 +170,7 @@ END; $$;
 -- user: when exactly one existing admin exists and no Super Admin exists,
 -- promote that sole existing admin. Multiple-admin databases require an
 -- explicit trusted-owner choice documented below.
-DO $
+DO $$
 DECLARE
   admin_total BIGINT;
   super_admin_total BIGINT;
@@ -186,7 +186,7 @@ BEGIN
   ELSIF super_admin_total = 0 AND admin_total > 1 THEN
     RAISE NOTICE 'No Super Admin selected: multiple admins exist. A trusted database owner must choose and promote the intended Super Admin before using admin-management features.';
   END IF;
-END $;
+END $$;
 
 DROP FUNCTION IF EXISTS public.bootstrap_super_admin(TEXT);
 REVOKE EXECUTE ON FUNCTION public.check_auto_disable() FROM PUBLIC,anon,authenticated;
