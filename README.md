@@ -74,6 +74,9 @@ Go to your Supabase project → **SQL Editor** and run each file in `supabase/mi
 009_customer_accounts.sql
 010_add_others_category.sql
 011_repair_service_media.sql
+012_developer_control_system.sql
+012_fix_rls_policies.sql
+013_security_hardening.sql
 ```
 
 ### 5. Start the dev server
