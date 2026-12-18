@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 import StatusCard from '../components/DevControl/StatusCard';
 import PaymentForm from '../components/DevControl/PaymentForm';
@@ -33,7 +33,6 @@ interface PaymentRecord {
 }
 
 export default function DevControlPanel() {
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -54,117 +53,63 @@ export default function DevControlPanel() {
   const [adminMsg, setAdminMsg] = useState('');
 
   useEffect(() => {
-    const key = searchParams.get('key');
-    const expectedKey = import.meta.env.VITE_DEV_CONTROL_KEY;
-
-    if (!expectedKey) {
-      alert('Developer control system not configured. Set VITE_DEV_CONTROL_KEY in environment.');
-      navigate('/');
-      return;
-    }
-
-    if (key !== expectedKey) {
-      alert('Invalid access key');
-      navigate('/');
-      return;
-    }
-
-    setAuthenticated(true);
-    loadData();
-  }, [searchParams, navigate]);
+    void loadData();
+    // Supabase verifies the session and the RPC verifies Super Admin status.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function loadData() {
-    console.log('🔄 Starting to load control panel data...');
-    console.log('🔗 Supabase URL:', import.meta.env.VITE_SUPABASE_URL);
-    console.log('🔑 Using key:', import.meta.env.VITE_DEV_CONTROL_KEY);
-    
     try {
-      // Load status
-      console.log('📊 Loading site status...');
-      const { data: statusData, error: statusError } = await supabase.rpc('get_site_status');
-      
-      console.log('📊 Status response:', { data: statusData, error: statusError });
-      
-      if (statusError) {
-        console.error('❌ Status error:', statusError);
-      } else if (statusData && statusData.length > 0) {
-        console.log('✅ Status loaded:', statusData[0]);
-        setStatus(statusData[0] as SiteStatus);
-      } else {
-        console.warn('⚠️ No status data returned');
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) {
+        setAuthenticated(false);
+        navigate('/admin/login', { replace: true });
+        return;
       }
 
-      // Load control settings
-      console.log('⚙️ Loading control settings...');
-      const { data: controlData, error: controlError } = await supabase
-        .from('site_control')
-        .select('*')
-        .single();
+      const [controlResult, statusResult] = await Promise.all([
+        supabase.rpc('get_developer_control_data'),
+        supabase.rpc('get_site_status'),
+      ]);
+      if (controlResult.error) throw controlResult.error;
+      if (statusResult.error) throw statusResult.error;
 
-      if (controlError) {
-        console.error('❌ Control data error:', controlError);
-      } else if (controlData) {
-        console.log('✅ Control data loaded:', controlData);
-        const ctrl = controlData as SiteControl;
-        setControl(ctrl);
-        setIsActive(ctrl.is_active);
-        setAutoDisable(ctrl.auto_disable_on_overdue);
-        setPaymentDueDate(ctrl.payment_due_date ? new Date(ctrl.payment_due_date).toISOString().slice(0, 16) : '');
-        setGracePeriod(ctrl.grace_period_days);
-        setNextAmount(ctrl.next_payment_amount);
-        setCustomerMsg(ctrl.customer_message);
-        setAdminMsg(ctrl.admin_message);
-      } else {
-        console.warn('⚠️ No control data returned');
-      }
+      const payload = controlResult.data as { control: SiteControl; payments: PaymentRecord[] } | null;
+      if (!payload?.control) throw new Error('Developer control data unavailable.');
 
-      // Load payment history
-      console.log('💰 Loading payment history...');
-      const { data: paymentsData, error: paymentsError } = await supabase
-        .from('payment_history')
-        .select('*')
-        .order('payment_date', { ascending: false })
-        .limit(10);
-
-      if (paymentsError) {
-        console.error('❌ Payments error:', paymentsError);
-      } else if (paymentsData) {
-        console.log('✅ Payments loaded:', paymentsData.length, 'records');
-        setPayments(paymentsData as PaymentRecord[]);
-      } else {
-        console.log('ℹ️ No payment history yet');
-      }
-      
-      console.log('✅ Data loading complete!');
+      setControl(payload.control);
+      setPayments(payload.payments ?? []);
+      setStatus((statusResult.data?.[0] as SiteStatus) ?? null);
+      setIsActive(payload.control.is_active);
+      setAutoDisable(payload.control.auto_disable_on_overdue);
+      setPaymentDueDate(payload.control.payment_due_date
+        ? new Date(payload.control.payment_due_date).toISOString().slice(0, 16)
+        : '');
+      setGracePeriod(payload.control.grace_period_days);
+      setNextAmount(payload.control.next_payment_amount);
+      setCustomerMsg(payload.control.customer_message);
+      setAdminMsg(payload.control.admin_message);
+      setAuthenticated(true);
     } catch (error) {
-      console.error('💥 Failed to load data:', error);
+      console.error('Developer control access failed:', error);
+      setAuthenticated(false);
+      alert('Access denied. Sign in with an authorized super-admin account.');
+      navigate('/admin/login', { replace: true });
     } finally {
-      console.log('🏁 Setting loading to false');
       setLoading(false);
     }
   }
 
   async function handleToggleSite() {
     if (!control) return;
-
     setSaving(true);
     try {
-      const newState = !control.is_active;
-      
-      const { error } = await supabase
-        .from('site_control')
-        .update({ is_active: newState })
-        .eq('id', 1);
-
+      const { error } = await supabase.rpc('set_site_active', {
+        p_is_active: !control.is_active,
+      });
       if (error) throw error;
-
-      setControl({ ...control, is_active: newState });
-      setIsActive(newState);
-      
-      // Refresh status
       await loadData();
-      
-      alert(`Site ${newState ? 'enabled' : 'disabled'} successfully!`);
+      alert(`Site ${!control.is_active ? 'enabled' : 'disabled'} successfully!`);
     } catch (error) {
       console.error('Failed to toggle site:', error);
       alert('Failed to toggle site. Check console for details.');
@@ -176,21 +121,16 @@ export default function DevControlPanel() {
   async function handleSaveSettings() {
     setSaving(true);
     try {
-      const { error } = await supabase
-        .from('site_control')
-        .update({
-          is_active: isActive,
-          auto_disable_on_overdue: autoDisable,
-          payment_due_date: paymentDueDate ? new Date(paymentDueDate).toISOString() : null,
-          grace_period_days: gracePeriod,
-          next_payment_amount: nextAmount,
-          customer_message: customerMsg,
-          admin_message: adminMsg,
-        })
-        .eq('id', 1);
-
+      const { error } = await supabase.rpc('update_site_control', {
+        p_is_active: isActive,
+        p_auto_disable_on_overdue: autoDisable,
+        p_payment_due_date: paymentDueDate ? new Date(paymentDueDate).toISOString() : null,
+        p_grace_period_days: gracePeriod,
+        p_next_payment_amount: nextAmount,
+        p_customer_message: customerMsg,
+        p_admin_message: adminMsg,
+      });
       if (error) throw error;
-
       await loadData();
       alert('Settings saved successfully!');
     } catch (error) {
@@ -202,38 +142,18 @@ export default function DevControlPanel() {
   }
 
   async function handleRecordPayment(amount: string, notes: string) {
-    if (!amount || parseFloat(amount) <= 0) {
+    const parsedAmount = Number(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       alert('Please enter a valid payment amount');
       return;
     }
-
     setSaving(true);
     try {
-      // Record payment
-      const { error: paymentError } = await supabase
-        .from('payment_history')
-        .insert({
-          amount: parseFloat(amount),
-          notes: notes || null,
-          status: 'received',
-        });
-
-      if (paymentError) throw paymentError;
-
-      // Extend due date by 30 days
-      const newDueDate = new Date();
-      newDueDate.setDate(newDueDate.getDate() + 30);
-
-      const { error: updateError } = await supabase
-        .from('site_control')
-        .update({
-          payment_due_date: newDueDate.toISOString(),
-          is_active: true, // Re-enable site on payment
-        })
-        .eq('id', 1);
-
-      if (updateError) throw updateError;
-
+      const { error } = await supabase.rpc('record_developer_payment', {
+        p_amount: parsedAmount,
+        p_notes: notes || null,
+      });
+      if (error) throw error;
       await loadData();
       alert('Payment recorded and site extended for 30 days!');
     } catch (error) {

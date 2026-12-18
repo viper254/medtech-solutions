@@ -8,25 +8,30 @@ const ProtectedRoute = () => {
   const [authorized, setAuthorized] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) {
-        setLoading(false);
-        return;
+    let active = true;
+    async function verifyAdmin() {
+      try {
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError || !user) {
+          if (active) { setAuthorized(false); setLoading(false); }
+          return;
+        }
+        const { data, error } = await supabase
+          .from('admins').select('user_id').eq('user_id', user.id).maybeSingle();
+        if (active) {
+          setAuthorized(Boolean(data && !error));
+          setLoading(false);
+        }
+      } catch {
+        if (active) { setAuthorized(false); setLoading(false); }
       }
-      // Check user is actually in the admins table
-      const { data, error } = await supabase
-        .from('admins')
-        .select('user_id')
-        .eq('user_id', session.user.id)
-        .maybeSingle();
-      setAuthorized(!!data && !error);
-      setLoading(false);
-    });
+    }
+    void verifyAdmin();
+    return () => { active = false; };
   }, []);
 
   if (loading) return <LoadingSpinner />;
   if (!authorized) return <Navigate to="/admin/login" replace />;
   return <Outlet />;
 };
-
 export default ProtectedRoute;

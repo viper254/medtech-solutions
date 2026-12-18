@@ -56,11 +56,8 @@ export default function AdminLoginPage() {
     } else {
       setAttempts(0);
       setLockedUntil(null);
-      // Auto-promote to super admin if no admins exist yet (first-time setup)
-      const { error: rpcError } = await supabase.rpc('bootstrap_super_admin', { user_email: email.trim().toLowerCase() });
-      if (rpcError) {
-        console.error('Failed to bootstrap super admin:', rpcError);
-      }
+      // Admin membership is provisioned by a trusted database administrator.
+      // A successful sign-in alone does not grant dashboard access.
       navigate('/admin');
     }
   }

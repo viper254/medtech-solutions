@@ -146,7 +146,7 @@ export default function App() {
         <Navbar cartItemCount={cartItemCount} />
 
         <Routes>
-          {/* Developer control panel - secret route */}
+          {/* Developer control panel - database Super Admin authorization required */}
           <Route path="/dev/control" element={<DevControlPanel />} />
           
           {/* Public routes */}
