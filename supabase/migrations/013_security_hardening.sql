@@ -39,7 +39,7 @@ DECLARE c public.site_control%ROWTYPE;
 BEGIN
   PERFORM public.check_auto_disable();
   SELECT * INTO c FROM public.site_control WHERE id=1;
-  IF NOT FOUND THEN RETURN QUERY SELECT true, ''::TEXT, 999, false; RETURN; END IF;
+  IF NOT FOUND THEN RETURN QUERY SELECT false, 'Our store is temporarily unavailable. Please check back soon.'::TEXT, 999, false; RETURN; END IF;
   RETURN QUERY SELECT c.is_active, c.customer_message,
     CASE WHEN c.payment_due_date IS NULL THEN 999 ELSE
       GREATEST(-999, LEAST(999, FLOOR(EXTRACT(EPOCH FROM (c.payment_due_date-NOW()))/86400)::INTEGER)) END,
@@ -192,6 +192,7 @@ DROP FUNCTION IF EXISTS public.bootstrap_super_admin(TEXT);
 REVOKE EXECUTE ON FUNCTION public.check_auto_disable() FROM PUBLIC,anon,authenticated;
 REVOKE EXECUTE ON FUNCTION public.get_site_status() FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.get_site_status() TO anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.get_site_status() TO service_role;
 REVOKE EXECUTE ON FUNCTION public.get_developer_control_data() FROM PUBLIC,anon,authenticated;
 REVOKE EXECUTE ON FUNCTION public.set_site_active(BOOLEAN) FROM PUBLIC,anon,authenticated;
 REVOKE EXECUTE ON FUNCTION public.update_site_control(BOOLEAN,BOOLEAN,TIMESTAMPTZ,INTEGER,NUMERIC,TEXT,TEXT) FROM PUBLIC,anon,authenticated;
