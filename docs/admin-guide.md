@@ -21,3 +21,8 @@ Apply `supabase/migrations/013_security_hardening.sql` after migration 012. Dire
 ## Admin management
 
 Only Super Admins can add or remove admin accounts. The new admin must first register and verify their email. The database RPC verifies Super Admin membership even if a caller bypasses the UI.
+
+
+### Existing Admin Access During Migration
+
+Migration 013 promotes the sole existing admin to Super Admin only when exactly one admin exists and no Super Admin is already configured. It does not choose between multiple admin accounts. If multiple admins exist with no Super Admin, ask the trusted database owner to select the correct account and follow the one-time SQL in the repository README.

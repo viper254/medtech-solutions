@@ -198,3 +198,8 @@ Test files follow the pattern:
 
 
 Security note: apply `013_security_hardening.sql` after `012_fix_rls_policies.sql`. Do not restore anonymous access to developer-control tables or configure a `VITE_DEV_CONTROL_KEY`; Vite browser variables are public.
+
+
+### Existing admin accounts during security migration 013
+
+Migration 013 preserves access safely: if the database has exactly one existing admin and no Super Admin, it promotes that sole existing admin to Super Admin. It does not guess when multiple admins exist. If there are multiple admins and no Super Admin, a trusted database owner must select the intended account and run the one-time provisioning SQL above before admin-management and developer-control features can be used.

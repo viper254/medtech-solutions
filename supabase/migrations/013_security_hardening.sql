@@ -165,6 +165,29 @@ BEGIN
   RETURN json_build_object('success',true);
 END; $$;
 
+
+-- Preserve administrative access during rollout without selecting an arbitrary
+-- user: when exactly one existing admin exists and no Super Admin exists,
+-- promote that sole existing admin. Multiple-admin databases require an
+-- explicit trusted-owner choice documented below.
+DO $
+DECLARE
+  admin_total BIGINT;
+  super_admin_total BIGINT;
+BEGIN
+  SELECT count(*), count(*) FILTER (WHERE is_super_admin = true)
+    INTO admin_total, super_admin_total
+  FROM public.admins;
+
+  IF super_admin_total = 0 AND admin_total = 1 THEN
+    UPDATE public.admins
+      SET is_super_admin = true
+      WHERE user_id = (SELECT user_id FROM public.admins LIMIT 1);
+  ELSIF super_admin_total = 0 AND admin_total > 1 THEN
+    RAISE NOTICE 'No Super Admin selected: multiple admins exist. A trusted database owner must choose and promote the intended Super Admin before using admin-management features.';
+  END IF;
+END $;
+
 DROP FUNCTION IF EXISTS public.bootstrap_super_admin(TEXT);
 REVOKE EXECUTE ON FUNCTION public.check_auto_disable() FROM PUBLIC,anon,authenticated;
 REVOKE EXECUTE ON FUNCTION public.get_site_status() FROM PUBLIC,anon,authenticated;
