@@ -2,9 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 
-const MAX_ATTEMPTS = 5;
-const LOCKOUT_MS = 15 * 60 * 1000;
-
 type Mode = 'login' | 'signup';
 
 export default function AdminLoginPage() {
@@ -15,15 +12,9 @@ export default function AdminLoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [attempts, setAttempts] = useState(0);
-  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
-
-  const isLocked = lockedUntil !== null && Date.now() < lockedUntil;
-  const lockoutMinsLeft = isLocked ? Math.ceil((lockedUntil! - Date.now()) / 60000) : 0;
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (isLocked) return;
     setError(null);
     setInfo(null);
     setLoading(true);
@@ -44,23 +35,9 @@ export default function AdminLoginPage() {
     setLoading(false);
 
     if (authError) {
-      const newAttempts = attempts + 1;
-      setAttempts(newAttempts);
-      if (newAttempts >= MAX_ATTEMPTS) {
-        setLockedUntil(Date.now() + LOCKOUT_MS);
-        setAttempts(0);
-        setError('Too many failed attempts. Try again in 15 minutes.');
-      } else {
-        setError(`Invalid email or password. ${MAX_ATTEMPTS - newAttempts} attempt(s) remaining.`);
-      }
+      setError('Invalid email or password.');
     } else {
-      setAttempts(0);
-      setLockedUntil(null);
-      // Auto-promote to super admin if no admins exist yet (first-time setup)
-      const { error: rpcError } = await supabase.rpc('bootstrap_super_admin', { user_email: email.trim().toLowerCase() });
-      if (rpcError) {
-        console.error('Failed to bootstrap super admin:', rpcError);
-      }
+      // Supabase Auth enforces server-side sign-in rate limits.
       navigate('/admin');
     }
   }
@@ -70,12 +47,7 @@ export default function AdminLoginPage() {
       <div style={styles.card}>
         <h1 style={styles.heading}>{mode === 'login' ? 'Admin Login' : 'Create Account'}</h1>
 
-        {isLocked ? (
-          <p role="alert" style={styles.error}>
-            Account locked. Try again in {lockoutMinsLeft} minute{lockoutMinsLeft !== 1 ? 's' : ''}.
-          </p>
-        ) : (
-          <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={handleSubmit} noValidate>
             <div style={styles.field}>
               <label htmlFor="email" style={styles.label}>Email</label>
               <input
@@ -115,7 +87,6 @@ export default function AdminLoginPage() {
               {loading ? (mode === 'login' ? 'Signing in…' : 'Creating…') : (mode === 'login' ? 'Sign In' : 'Create Account')}
             </button>
           </form>
-        )}
 
         <p style={styles.switchText}>
           {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}

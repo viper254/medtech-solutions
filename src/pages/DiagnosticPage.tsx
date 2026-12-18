@@ -39,25 +39,8 @@ export default function DiagnosticPage() {
       };
     }
 
-    // Test 2: Check site_control table
-    try {
-      const { data, error } = await supabase
-        .from('site_control')
-        .select('*')
-        .limit(1);
-      
-      diagnostics.tests.site_control = {
-        success: !error,
-        error: error?.message,
-        data: data,
-      };
-    } catch (e: any) {
-      diagnostics.tests.site_control = {
-        success: false,
-        error: e.message,
-      };
-    }
-
+    // Test 2: Check the safe, public site-status RPC (no direct control-table access).
+    // Private settings and payment history require a super-admin RPC.
     // Test 3: Check get_site_status function
     try {
       const { data, error } = await supabase.rpc('get_site_status');

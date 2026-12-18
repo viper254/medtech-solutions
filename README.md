@@ -74,6 +74,9 @@ Go to your Supabase project → **SQL Editor** and run each file in `supabase/mi
 009_customer_accounts.sql
 010_add_others_category.sql
 011_repair_service_media.sql
+012_developer_control_system.sql
+012_fix_rls_policies.sql
+013_security_hardening.sql
 ```
 
 ### 5. Start the dev server
@@ -162,10 +165,21 @@ Set these in Vercel → Project → Settings → Environment Variables.
 
 ## First-Time Admin Setup
 
-1. Go to `/admin/login`
-2. Click "Sign up" and create your account
-3. Sign in — you are automatically made super admin (because the `admins` table was empty)
-4. The "Manage Admins" button appears in your dashboard
+1. Create the initial account using Supabase Authentication (Dashboard → Authentication → Users) or the admin sign-up page.
+2. Verify the account email.
+3. In the Supabase SQL Editor, run this once, replacing the email with the intended administrator's email:
+
+   ```sql
+   INSERT INTO public.admins (user_id, email, is_super_admin)
+   SELECT id, lower(email), true
+   FROM auth.users
+   WHERE lower(email) = lower('admin@example.com')
+   ON CONFLICT (user_id) DO UPDATE
+     SET email = EXCLUDED.email, is_super_admin = true;
+   ```
+
+4. Sign in at `/admin/login`. Registration and sign-in do not grant administrator privileges.
+5. The "Manage Admins" feature is available to the provisioned Super Admin.
 
 ---
 
@@ -181,3 +195,11 @@ npm run test:watch    # watch mode
 Test files follow the pattern:
 - `*.test.ts` — unit tests
 - `*.property.test.ts` — property-based tests
+
+
+Security note: apply `013_security_hardening.sql` after `012_fix_rls_policies.sql`. Do not restore anonymous access to developer-control tables or configure a `VITE_DEV_CONTROL_KEY`; Vite browser variables are public.
+
+
+### Existing admin accounts during security migration 013
+
+Migration 013 preserves access safely: if the database has exactly one existing admin and no Super Admin, it promotes that sole existing admin to Super Admin. It does not guess when multiple admins exist. If there are multiple admins and no Super Admin, a trusted database owner must select the intended account and run the one-time provisioning SQL above before admin-management and developer-control features can be used.
