@@ -132,8 +132,8 @@ RETURNS TABLE(user_id UUID,email TEXT,is_super_admin BOOLEAN,added_at TIMESTAMPT
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.admins WHERE user_id=auth.uid()) THEN
-    RAISE EXCEPTION 'Admin access required' USING ERRCODE='42501';
+  IF NOT EXISTS (SELECT 1 FROM public.admins WHERE user_id=auth.uid() AND is_super_admin=true) THEN
+    RAISE EXCEPTION 'Super-admin access required' USING ERRCODE='42501';
   END IF;
   RETURN QUERY SELECT a.user_id,a.email,a.is_super_admin,a.added_at FROM public.admins a ORDER BY a.added_at;
 END; $$;

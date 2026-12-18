@@ -11,7 +11,7 @@ The application uses Supabase PostgreSQL and Supabase Auth. The React frontend u
 
 ## Admin management RPCs
 
-- `get_admins()` returns the admin list to an authenticated admin.
+- `get_admins()` returns the admin list to an authenticated Super Admin only.
 - `add_admin_by_email(target_email)` is restricted to Super Admins.
 - `remove_admin(target_uid)` is restricted to Super Admins and prevents self-removal.
 
