@@ -100,8 +100,7 @@ CREATE POLICY "public insert reviews"
 
 -- The Central Control backend uses a server-only key after independently
 -- authenticating the allowlisted platform operator in the Safian project.
--- Grant only the columns' table-level operations required by that backend.
+-- Grant only the table-level operations required by that backend.
 GRANT SELECT, UPDATE ON TABLE public.site_control TO service_role;
-GRANT SELECT ON TABLE public.payment_history TO service_role;
 
 COMMIT;
