@@ -1,223 +1,36 @@
-# Medtech Solutions — Database & API Documentation
+# Medtech Solutions — Database and API Security
 
-## Overview
+The application uses Supabase PostgreSQL and Supabase Auth. The React frontend uses the public project URL and anon/publishable key; all exposed tables must be protected by explicit grants and RLS.
 
-The database runs on Supabase (PostgreSQL). All tables have Row Level Security (RLS) enabled. The frontend communicates directly with Supabase using the anon key — no separate backend server.
+## Customer accounts
 
----
+- `customer_profiles` stores profile information linked to `auth.users`.
+- Customers can read and update only their own profile.
+- Customers can read only orders and order items associated with their authenticated user ID.
+- The `admins` table determines admin membership.
 
-## Tables
+## Admin management RPCs
 
-### `products`
+- `get_admins()` returns the admin list to an authenticated admin.
+- `add_admin_by_email(target_email)` is restricted to Super Admins.
+- `remove_admin(target_uid)` is restricted to Super Admins and prevents self-removal.
 
-Stores all product listings.
+The former `bootstrap_super_admin(user_email)` function is removed by migration 013. Initial Super Admin provisioning is performed once by a trusted database owner using the SQL in the root README.
 
-| Column | Type | Description |
-|---|---|---|
-| id | uuid | Primary key |
-| name | text | Product name |
-| category | text | One of: Phones, Laptops, Desktops, Accessories, Medical Equipment, Others |
-| description | text | Full product description |
-| original_price | numeric(10,2) | Full price in KES |
-| discounted_price | numeric(10,2) \| null | Sale price (must be < original_price) |
-| price_max | numeric(10,2) \| null | Upper bound for price ranges |
-| offer_price | numeric(10,2) \| null | Limited-time flash sale price |
-| offer_expires_at | timestamptz \| null | When the offer expires |
-| stock_quantity | integer | Units available |
-| is_featured | boolean | Show in Featured section on homepage |
-| low_stock_threshold | integer | Show "Only X left" badge below this stock level |
-| created_at | timestamptz | Auto-set on insert |
-| updated_at | timestamptz | Auto-set on insert |
+## Developer-control RPCs
 
-**RLS:** Public read. Admin write only.
+- `get_site_status()` is a sanitized public read returning site availability, customer message, days until due and overdue status. It does not expose private admin notes.
+- `get_developer_control_data()` returns control settings and recent payment history to a Super Admin.
+- `set_site_active(p_is_active)` changes site availability for a Super Admin.
+- `update_site_control(...)` updates settings for a Super Admin.
+- `record_developer_payment(p_amount, p_notes)` records a payment and extends the due date for a Super Admin.
 
----
+Migration `013_security_hardening.sql` revokes direct `anon` and `authenticated` table privileges on `site_control` and `payment_history`. Each privileged `SECURITY DEFINER` routine checks `auth.uid()` and Super Admin membership internally; EXECUTE permissions are explicitly granted only to the intended roles.
 
-### `product_media`
+## Security requirements
 
-Media files (images/videos) attached to products.
-
-| Column | Type | Description |
-|---|---|---|
-| id | uuid | Primary key |
-| product_id | uuid | FK → products.id |
-| storage_path | text | Path in Supabase Storage `product-media` bucket |
-| type | text | `image` or `video` |
-| sort_order | integer | Display order |
-
-**RLS:** Public read. Admin write only.
-
----
-
-### `repair_services`
-
-Repair service listings shown on the public repairs page.
-
-| Column | Type | Description |
-|---|---|---|
-| id | uuid | Primary key |
-| name | text | Service name |
-| description | text | Service description |
-| estimated_turnaround | text | e.g. "1–2 hours" |
-
-**RLS:** Public read. Admin write only.
-
----
-
-### `repair_service_media`
-
-Media files attached to repair services.
-
-| Column | Type | Description |
-|---|---|---|
-| id | uuid | Primary key |
-| service_id | uuid | FK → repair_services.id |
-| storage_path | text | Path in Supabase Storage `product-media` bucket |
-| type | text | `image` or `video` |
-| sort_order | integer | Display order |
-
-**RLS:** Public read. Admin write only.
-
----
-
-### `orders`
-
-Customer orders. Designed to support WhatsApp, M-Pesa, and card payments.
-
-| Column | Type | Description |
-|---|---|---|
-| id | uuid | Primary key |
-| reference | text | Unique order reference e.g. `ORD-260401-4823` |
-| customer_id | uuid \| null | FK → auth.users (null for guest orders) |
-| customer_name | text \| null | Customer name |
-| customer_phone | text \| null | Customer phone |
-| customer_email | text \| null | Customer email |
-| delivery_address | text \| null | Delivery address |
-| subtotal | numeric(12,2) | Order subtotal |
-| delivery_fee | numeric(12,2) | Delivery fee (default 0) |
-| total | numeric(12,2) | Total amount |
-| status | text | `pending` \| `confirmed` \| `dispatched` \| `delivered` \| `cancelled` |
-| channel | text | `whatsapp` \| `mpesa` \| `card` \| `cash` |
-| payment_status | text | `unpaid` \| `partial` \| `paid` \| `refunded` |
-| payment_method | text \| null | Payment method (for future gateway integration) |
-| payment_ref | text \| null | M-Pesa transaction ID or card auth code |
-| paid_at | timestamptz \| null | When payment was received |
-| notes | text \| null | Admin or customer notes |
-| created_at | timestamptz | Auto-set |
-| updated_at | timestamptz | Auto-updated via trigger |
-
-**RLS:** Public insert. Customers read own orders. Admins read/update all.
-
----
-
-### `order_items`
-
-Line items for each order.
-
-| Column | Type | Description |
-|---|---|---|
-| id | uuid | Primary key |
-| order_id | uuid | FK → orders.id |
-| product_id | uuid \| null | FK → products.id (null if product deleted) |
-| product_name | text | Snapshot of product name at order time |
-| product_category | text | Snapshot of category |
-| unit_price | numeric(12,2) | Price per unit at order time |
-| quantity | integer | Quantity ordered |
-| line_total | numeric(12,2) | unit_price × quantity |
-| price_type | text | `offer` \| `discounted` \| `regular` |
-
-**RLS:** Public insert. Customers read own order items. Admins read all.
-
----
-
-### `product_reviews`
-
-Customer reviews for products.
-
-| Column | Type | Description |
-|---|---|---|
-| id | uuid | Primary key |
-| product_id | uuid | FK → products.id |
-| reviewer_name | text | Customer's name |
-| rating | integer | 1–5 stars |
-| comment | text \| null | Review text |
-| is_approved | boolean | Must be approved by admin before showing publicly |
-| created_at | timestamptz | Auto-set |
-
-**RLS:** Public read (approved only). Public insert. Admins manage all.
-
----
-
-### `admins`
-
-Users with admin panel access.
-
-| Column | Type | Description |
-|---|---|---|
-| user_id | uuid | PK, FK → auth.users |
-| email | text | Admin email |
-| is_super_admin | boolean | Can manage other admins |
-| added_at | timestamptz | When they were added |
-
-**RLS:** Admins read own row. Super admins manage all (via RPC functions).
-
----
-
-### `customer_profiles`
-
-Extended profile data for customer accounts.
-
-| Column | Type | Description |
-|---|---|---|
-| user_id | uuid | PK, FK → auth.users |
-| full_name | text \| null | Customer's full name |
-| phone | text \| null | Phone / WhatsApp number |
-| created_at | timestamptz | Auto-set |
-| updated_at | timestamptz | Auto-set |
-
-**RLS:** Customers read/update own profile. Admins read all.
-
----
-
-## Storage
-
-One bucket: **`product-media`** (public)
-
-Used for both product images/videos and repair service media.
-
-Path conventions:
-- Products: `{product_id}/{timestamp}-{index}.{ext}`
-- Repairs: `repairs/{service_id}/{timestamp}-{index}.{ext}`
-
----
-
-## RPC Functions
-
-| Function | Description |
-|---|---|
-| `bootstrap_super_admin(user_email)` | Makes the first user super admin on first login |
-| `get_admins()` | Returns all admin rows (admin only) |
-| `add_admin_by_email(target_email)` | Adds a user as admin by email (super admin only) |
-| `remove_admin(target_uid)` | Removes an admin (super admin only, cannot remove self) |
-
-All functions use `SECURITY DEFINER SET search_path = public`.
-
----
-
-## Migrations
-
-Run in order from `supabase/migrations/`:
-
-| File | Description |
-|---|---|
-| 001_initial_schema.sql | Base tables, RLS, storage bucket |
-| 002_add_medical_equipment_category.sql | Adds Medical Equipment category |
-| 003_admin_management.sql | Super admin flag, admin management RPCs |
-| 004_bootstrap_super_admin.sql | Auto-promote first user RPC |
-| 005_fix_function_search_paths.sql | Security fix for all RPC functions |
-| 006_featured_products.sql | is_featured and low_stock_threshold columns |
-| 007_orders.sql | Orders and order_items tables |
-| 008_reviews_and_order_lookup.sql | Product reviews, public order lookup |
-| 009_customer_accounts.sql | Customer profiles, customer_id on orders |
-| 010_add_others_category.sql | Adds Others category |
-| 011_repair_service_media.sql | Media support for repair services |
+1. Keep RLS enabled on exposed tables and grant only the operations required by each client.
+2. Do not create unrestricted `anon` or `authenticated` policies on developer-control tables.
+3. Never put secrets in `VITE_*` environment variables; these are included in the browser bundle.
+4. Keep security-definer functions on a fixed search path, check caller authorization inside the function, and revoke default PUBLIC execution.
+5. Test allowed and denied operations with anonymous, regular authenticated, admin and Super Admin users in a non-production project.
