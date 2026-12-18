@@ -4,10 +4,18 @@ DROP POLICY IF EXISTS "Allow authenticated access to site_control" ON public.sit
 DROP POLICY IF EXISTS "Allow anon access to site_control" ON public.site_control;
 DROP POLICY IF EXISTS "Allow authenticated access to payment_history" ON public.payment_history;
 DROP POLICY IF EXISTS "Allow anon access to payment_history" ON public.payment_history;
+-- These names are present in the connected Medtech production database.
+DROP POLICY IF EXISTS "Allow all access to site_control" ON public.site_control;
+DROP POLICY IF EXISTS "Allow all access to payment_history" ON public.payment_history;
 ALTER TABLE public.site_control ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_history ENABLE ROW LEVEL SECURITY;
 REVOKE ALL PRIVILEGES ON TABLE public.site_control FROM PUBLIC, anon, authenticated;
 REVOKE ALL PRIVILEGES ON TABLE public.payment_history FROM PUBLIC, anon, authenticated;
+
+-- The browser needs only an authenticated user's own membership row.
+-- Admin writes and cross-admin listing stay inside guarded RPC functions.
+REVOKE ALL PRIVILEGES ON TABLE public.admins FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.admins TO authenticated;
 
 DROP FUNCTION IF EXISTS public.get_site_status();
 CREATE OR REPLACE FUNCTION public.get_site_status()
