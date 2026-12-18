@@ -12,7 +12,7 @@ REVOKE ALL PRIVILEGES ON TABLE public.payment_history FROM PUBLIC, anon, authent
 DROP FUNCTION IF EXISTS public.get_site_status();
 CREATE OR REPLACE FUNCTION public.get_site_status()
 RETURNS TABLE (is_active BOOLEAN, customer_message TEXT, days_until_due INTEGER, is_overdue BOOLEAN)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE c public.site_control%ROWTYPE;
 BEGIN
@@ -26,7 +26,7 @@ BEGIN
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.check_auto_disable()
-RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE c public.site_control%ROWTYPE; should_disable BOOLEAN;
 BEGIN
@@ -41,7 +41,7 @@ BEGIN
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.get_developer_control_data()
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.admins WHERE user_id=auth.uid() AND is_super_admin=true) THEN
@@ -55,7 +55,7 @@ BEGIN
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.set_site_active(p_is_active BOOLEAN)
-RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.admins WHERE user_id=auth.uid() AND is_super_admin=true) THEN
@@ -68,7 +68,7 @@ CREATE OR REPLACE FUNCTION public.update_site_control(
   p_is_active BOOLEAN,p_auto_disable_on_overdue BOOLEAN,p_payment_due_date TIMESTAMPTZ,
   p_grace_period_days INTEGER,p_next_payment_amount NUMERIC,p_customer_message TEXT,p_admin_message TEXT
 )
-RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.admins WHERE user_id=auth.uid() AND is_super_admin=true) THEN
@@ -88,7 +88,7 @@ BEGIN
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.record_developer_payment(p_amount NUMERIC,p_notes TEXT DEFAULT NULL)
-RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.admins WHERE user_id=auth.uid() AND is_super_admin=true) THEN
@@ -103,7 +103,7 @@ END; $$;
 
 CREATE OR REPLACE FUNCTION public.get_admins()
 RETURNS TABLE(user_id UUID,email TEXT,is_super_admin BOOLEAN,added_at TIMESTAMPTZ)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.admins WHERE user_id=auth.uid()) THEN
@@ -113,7 +113,7 @@ BEGIN
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.add_admin_by_email(target_email TEXT)
-RETURNS JSON LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+RETURNS JSON LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE target_uid UUID;
 BEGIN
@@ -128,7 +128,7 @@ BEGIN
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.remove_admin(target_uid UUID)
-RETURNS JSON LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+RETURNS JSON LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.admins WHERE user_id=auth.uid() AND is_super_admin=true) THEN
