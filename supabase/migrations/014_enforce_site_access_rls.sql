@@ -18,7 +18,7 @@ BEGIN
   FROM public.site_control AS s
   WHERE s.id = 1;
 
-  RETURN COALESCE(current_state, TRUE);
+  RETURN COALESCE(current_state, FALSE);
 END;
 $$;
 
