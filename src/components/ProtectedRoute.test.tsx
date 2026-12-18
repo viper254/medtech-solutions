@@ -23,7 +23,7 @@ function renderProtectedRoute() {
   );
 }
 describe('ProtectedRoute admin authorization', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); });
   it('redirects unauthenticated users', async () => {
     mockedGetUser.mockResolvedValue({ data: { user: null }, error: null });
     renderProtectedRoute();
